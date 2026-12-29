@@ -101,9 +101,22 @@ class ToolExecutor:
     async def run_interactive_script(self, raw_arguments: object) -> dict[str, object]:
         if not self.config.enable_interactive_script_tool:
             raise PermissionError("Interactive script execution is disabled in tools.toml")
-        if not isinstance(raw_arguments, dict) or set(raw_arguments) - {"language", "script", "cwd"}:
-            raise ValueError("Only language, script, and cwd are accepted")
+        if not isinstance(raw_arguments, dict) or set(raw_arguments) - {"language", "script", "cwd", "compiler_args"}:
+            raise ValueError("Only language, script, cwd, and compiler_args are accepted")
         language, script, cwd = raw_arguments.get("language"), raw_arguments.get("script"), raw_arguments.get("cwd")
+        compiler_args = raw_arguments.get("compiler_args", [])
+
+        if not isinstance(compiler_args, list) or not all(
+            isinstance(arg, str) for arg in compiler_args
+        ):
+            raise ValueError("compiler_args must be a list of strings")
+
+        if language not in {"c", "cpp"} and compiler_args:
+            raise ValueError("compiler_args are only supported for C and C++")
+
+        if any("\x00" in arg or "\n" in arg or "\r" in arg for arg in compiler_args):
+            raise ValueError("Invalid compiler arguments")
+
         supported = {"python", "ruby", "javascript", "perl", "bash", "c", "cpp"}
         if language not in supported:
             raise ValueError("language must be one of: python, ruby, javascript, perl, bash, c, cpp")
@@ -132,7 +145,7 @@ class ToolExecutor:
                     raise FileNotFoundError(f"Required compiler not found: {compiler}")
                 binary_path = root / "program"
                 compile_process = await asyncio.create_subprocess_exec(
-                    resolved_compiler, str(source_path), "-o", str(binary_path),
+                    resolved_compiler, *compiler_args, str(source_path), "-o", str(binary_path),
                     stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
                 )
                 try:
@@ -479,7 +492,7 @@ class ToolExecutor:
         cwd_value = raw_arguments.get("cwd")
         if not isinstance(script, str) or not script.strip():
             raise ValueError("script must be a non-empty string")
-        if "\\x00" in script:
+        if "\x00" in script:
             raise ValueError("Shell script cannot contain NUL characters")
         if cwd_value is not None and not isinstance(cwd_value, str):
             raise ValueError("cwd must be a string when provided")

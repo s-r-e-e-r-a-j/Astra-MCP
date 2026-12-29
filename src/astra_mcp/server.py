@@ -176,7 +176,16 @@ def create_server(config_path: str | Path | None = None) -> Server:
                 input_schema={"type": "object", "properties": {
                     "language": {"type": "string", "enum": ["python", "ruby", "javascript", "perl", "bash", "c", "cpp"]},
                     "script": {"type": "string", "description": "Complete source code to execute."},
-                    "cwd": {"type": "string", "description": "Optional working directory."}},
+                    "cwd": {"type": "string", "description": "Optional working directory."},
+                    "compiler_args": {
+                        "type": "array",
+                        "items": {"type":"string"},
+                        "description": (
+                             "Optional compiler flags and arguments. "
+                             "Only applicable to C and C++. "
+                             "Examples: -std=c++20, -O2, -Wall, -Wextra"
+                         )
+                    }},
                     "required": ["language", "script"], "additionalProperties": False},
             ))
 
